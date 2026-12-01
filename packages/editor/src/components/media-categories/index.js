@@ -370,7 +370,7 @@ const getAttachedImagesCategory = ( postId, typeLabel ) =>
 	} );
 
 /** @type {InserterMediaCategory[]} */
-const inserterMediaCategories = [
+const coreMediaCategories = [
 	createCoreMediaCategory( {
 		name: 'images',
 		labels: {
@@ -398,7 +398,32 @@ const inserterMediaCategories = [
 		mediaType: 'audio',
 		getQuery: ( query ) => ( { ...query, media_type: 'audio' } ),
 	} ),
-	// Documents, archives and other non-media files, inserted as File blocks.
+];
+
+// Documents, archives and other non-media files, inserted as File blocks.
+const FILE_MEDIA_TYPES = [ 'application', 'text' ];
+
+/**
+ * Returns the file media types the site allows uploading. The REST API rejects
+ * a `media_type` that isn't one of them, so the "Files" category must only
+ * request those.
+ *
+ * @param {Record<string, string>} [allowedMimeTypes] Allowed MIME types, keyed by extension.
+ * @return {string[]} The allowed file media types.
+ */
+const getAllowedFileMediaTypes = ( allowedMimeTypes ) => {
+	if ( ! allowedMimeTypes ) {
+		return FILE_MEDIA_TYPES;
+	}
+	const mimeTypes = Object.values( allowedMimeTypes );
+	return FILE_MEDIA_TYPES.filter( ( mediaType ) =>
+		mimeTypes.some( ( mimeType ) =>
+			mimeType.startsWith( `${ mediaType }/` )
+		)
+	);
+};
+
+const getFilesCategory = ( mediaTypes ) =>
 	createCoreMediaCategory( {
 		name: 'files',
 		labels: {
@@ -408,64 +433,65 @@ const inserterMediaCategories = [
 		mediaType: 'file',
 		getQuery: ( query ) => ( {
 			...query,
-			media_type: [ 'application', 'text' ],
+			media_type: mediaTypes,
 		} ),
-	} ),
-	{
-		name: 'openverse',
-		labels: {
-			name: __( 'Openverse' ),
-			search_items: __( 'Search Openverse' ),
-		},
-		mediaType: 'image',
-		async fetch( query = {} ) {
-			const defaultArgs = {
-				mature: false,
-				excluded_source: 'flickr,inaturalist,wikimedia',
-				license: 'pdm,cc0',
-			};
-			const finalQuery = { ...query, ...defaultArgs };
-			const mapFromInserterMediaRequest = {
-				per_page: 'page_size',
-				search: 'q',
-			};
-			const url = new URL( 'https://api.openverse.org/v1/images/' );
-			Object.entries( finalQuery ).forEach( ( [ key, value ] ) => {
-				const queryKey = mapFromInserterMediaRequest[ key ] || key;
-				url.searchParams.set( queryKey, value );
-			} );
-			const response = await window.fetch( url, {
-				headers: {
-					'User-Agent': 'WordPress/inserter-media-fetch',
-				},
-			} );
-			const jsonResponse = await response.json();
-			const results = jsonResponse.results;
-			// This external source returns a plain array, so it renders without a
-			// pager (the shared panel treats a non-object result as a single
-			// page). To paginate it later, return the same
-			// `{ mediaItems, totalItems, totalPages }` shape the core sources use,
-			// mapping `jsonResponse.result_count` -> `totalItems` and
-			// `jsonResponse.page_count` -> `totalPages` (Openverse already accepts
-			// a `page` query arg, which passes straight through above).
-			return results.map( ( result ) => ( {
-				...result,
-				// This is a temp solution for better titles, until Openverse API
-				// completes the cleaning up of some titles of their upstream data.
-				title: result.title?.toLowerCase().startsWith( 'file:' )
-					? result.title.slice( 5 )
-					: result.title,
-				sourceId: result.id,
-				id: undefined,
-				caption: getOpenverseCaption( result ),
-				previewUrl: result.thumbnail,
-			} ) );
-		},
-		getReportUrl: ( { sourceId } ) =>
-			`https://wordpress.org/openverse/image/${ sourceId }/report/`,
-		isExternalResource: true,
+	} );
+
+/** @type {InserterMediaCategory} */
+const openverseCategory = {
+	name: 'openverse',
+	labels: {
+		name: __( 'Openverse' ),
+		search_items: __( 'Search Openverse' ),
 	},
-];
+	mediaType: 'image',
+	async fetch( query = {} ) {
+		const defaultArgs = {
+			mature: false,
+			excluded_source: 'flickr,inaturalist,wikimedia',
+			license: 'pdm,cc0',
+		};
+		const finalQuery = { ...query, ...defaultArgs };
+		const mapFromInserterMediaRequest = {
+			per_page: 'page_size',
+			search: 'q',
+		};
+		const url = new URL( 'https://api.openverse.org/v1/images/' );
+		Object.entries( finalQuery ).forEach( ( [ key, value ] ) => {
+			const queryKey = mapFromInserterMediaRequest[ key ] || key;
+			url.searchParams.set( queryKey, value );
+		} );
+		const response = await window.fetch( url, {
+			headers: {
+				'User-Agent': 'WordPress/inserter-media-fetch',
+			},
+		} );
+		const jsonResponse = await response.json();
+		const results = jsonResponse.results;
+		// This external source returns a plain array, so it renders without a
+		// pager (the shared panel treats a non-object result as a single
+		// page). To paginate it later, return the same
+		// `{ mediaItems, totalItems, totalPages }` shape the core sources use,
+		// mapping `jsonResponse.result_count` -> `totalItems` and
+		// `jsonResponse.page_count` -> `totalPages` (Openverse already accepts
+		// a `page` query arg, which passes straight through above).
+		return results.map( ( result ) => ( {
+			...result,
+			// This is a temp solution for better titles, until Openverse API
+			// completes the cleaning up of some titles of their upstream data.
+			title: result.title?.toLowerCase().startsWith( 'file:' )
+				? result.title.slice( 5 )
+				: result.title,
+			sourceId: result.id,
+			id: undefined,
+			caption: getOpenverseCaption( result ),
+			previewUrl: result.thumbnail,
+		} ) );
+	},
+	getReportUrl: ( { sourceId } ) =>
+		`https://wordpress.org/openverse/image/${ sourceId }/report/`,
+	isExternalResource: true,
+};
 
 /**
  * Returns the inserter media categories for a given post. The "Attachments"
@@ -474,15 +500,25 @@ const inserterMediaCategories = [
  * navigation menus and templates, which aren't the entity that actually gets
  * rendered, so attaching media to them is meaningless.
  *
- * @param {number|string} postId                  The current post id.
- * @param {string}        [viewablePostTypeLabel] Singular label of the post type, set only when it is front-end viewable (post, page, public CPT).
+ * @param {number|string}          postId                  The current post id.
+ * @param {string}                 [viewablePostTypeLabel] Singular label of the post type, set only when it is front-end viewable (post, page, public CPT).
+ * @param {Record<string, string>} [allowedMimeTypes]      MIME types the site allows uploading, keyed by extension.
  * @return {InserterMediaCategory[]} The inserter media categories.
  */
 export default function getInserterMediaCategories(
 	postId,
-	viewablePostTypeLabel
+	viewablePostTypeLabel,
+	allowedMimeTypes
 ) {
 	const currentPostId = normalizePostId( postId );
+	const fileMediaTypes = getAllowedFileMediaTypes( allowedMimeTypes );
+	const inserterMediaCategories = [
+		...coreMediaCategories,
+		...( fileMediaTypes.length
+			? [ getFilesCategory( fileMediaTypes ) ]
+			: [] ),
+		openverseCategory,
+	];
 
 	// A falsy label means either a non-viewable post type (synced pattern,
 	// navigation, template) or that the record hasn't resolved yet — in both
