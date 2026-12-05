@@ -181,4 +181,51 @@ class WP_Duotone_Gutenberg_Test extends WP_UnitTestCase {
 
 		$this->assertSame( $expected, $reflection->invoke( null, $data_attr ) );
 	}
+
+	/**
+	 * A block whose duotone filter is a ref to another theme.json value uses
+	 * the preset the ref points to.
+	 */
+	public function test_global_styles_block_names_resolve_refs() {
+		$filter = static function ( $theme_json ) {
+			return $theme_json->update_with(
+				array(
+					'version' => 3,
+					'styles'  => array(
+						'filter' => array(
+							'duotone' => 'var(--wp--preset--duotone--magenta-yellow)',
+						),
+						'blocks' => array(
+							'core/image' => array(
+								'filter' => array(
+									'duotone' => array( 'ref' => 'styles.filter.duotone' ),
+								),
+							),
+						),
+					),
+				)
+			);
+		};
+		add_filter( 'wp_theme_json_data_theme', $filter );
+		WP_Theme_JSON_Resolver_Gutenberg::clean_cached_data();
+
+		// See the note on instances in the test above.
+		$wp_duotone           = new WP_Duotone_Gutenberg();
+		$block_names_property = new ReflectionProperty( 'WP_Duotone_Gutenberg', 'global_styles_block_names' );
+		$block_names_method   = new ReflectionMethod( 'WP_Duotone_Gutenberg', 'get_all_global_style_block_names' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$block_names_property->setAccessible( true );
+			$block_names_method->setAccessible( true );
+		}
+		$previous_value = $block_names_property->getValue();
+		$block_names_property->setValue( $wp_duotone, null );
+		$actual = $block_names_method->invoke( null );
+
+		// Reset the property and the theme.json data.
+		$block_names_property->setValue( $wp_duotone, $previous_value );
+		remove_filter( 'wp_theme_json_data_theme', $filter );
+		WP_Theme_JSON_Resolver_Gutenberg::clean_cached_data();
+
+		$this->assertSame( array( 'core/image' => 'magenta-yellow' ), $actual );
+	}
 }

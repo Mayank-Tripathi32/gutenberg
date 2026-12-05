@@ -2657,6 +2657,55 @@ describe( 'global styles renderer', () => {
 			);
 		} );
 
+		it( 'should resolve a duotone filter that is a ref', () => {
+			const tree = {
+				styles: {
+					filter: {
+						duotone: 'var(--wp--preset--duotone--magenta-yellow)',
+					},
+					blocks: {
+						'core/image': {
+							filter: {
+								duotone: { ref: 'styles.filter.duotone' },
+							},
+						},
+					},
+				},
+			};
+
+			const blockSelectors = {
+				'core/image': {
+					selector: '.wp-image',
+					duotoneSelector: '.wp-image img',
+				},
+			};
+
+			expect(
+				transformToStyles( Object.freeze( tree ), blockSelectors )
+			).toContain(
+				'.wp-image img{filter: var(--wp--preset--duotone--magenta-yellow);}'
+			);
+
+			// The Image block sets the selector through `selectors.filter.duotone`.
+			const blockFeatureSelectors = {
+				'core/image': {
+					selector: '.wp-image',
+					featureSelectors: {
+						filter: { duotone: '.wp-image img' },
+					},
+				},
+			};
+
+			expect(
+				transformToStyles(
+					Object.freeze( tree ),
+					blockFeatureSelectors
+				)
+			).toContain(
+				':root :where(.wp-image img){filter: var(--wp--preset--duotone--magenta-yellow);}'
+			);
+		} );
+
 		it( 'should output content and wide size variables if values are specified', () => {
 			const tree = {
 				settings: {

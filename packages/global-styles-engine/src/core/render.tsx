@@ -1924,6 +1924,16 @@ function renderStylesNode(
 		}
 	} );
 
+	// A duotone filter may be a ref to another value, such as
+	// `{ ref: 'styles.filter.duotone' }`. Resolve it before the filter gets
+	// its declarations, under its own selector or the duotone selector.
+	if ( styles?.filter?.duotone ) {
+		styles.filter = {
+			...styles.filter,
+			duotone: getResolvedValue( styles.filter.duotone, tree ),
+		};
+	}
+
 	// Process styles for block support features with custom feature level
 	// CSS selectors set.
 	if ( featureSelectors && typeof featureSelectors !== 'string' ) {

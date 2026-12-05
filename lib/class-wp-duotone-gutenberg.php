@@ -837,6 +837,12 @@ class WP_Duotone_Gutenberg {
 			if ( empty( $duotone_attr ) ) {
 				continue;
 			}
+
+			// A ref points to another value in theme.json: { "ref": "styles.filter.duotone" }.
+			if ( is_array( $duotone_attr ) && isset( $duotone_attr['ref'] ) && is_string( $duotone_attr['ref'] ) ) {
+				$duotone_attr = _wp_array_get( $theme_json, explode( '.', $duotone_attr['ref'] ), null );
+			}
+
 			// If it has a duotone filter preset, save the block name and the preset slug.
 			// Only process if it's a string (preset reference), not an array (custom colors).
 			if ( ! is_string( $duotone_attr ) ) {
