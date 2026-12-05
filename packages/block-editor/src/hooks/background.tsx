@@ -30,6 +30,7 @@ import type {
 import type {
 	BackgroundAttributes,
 	BackgroundHookPanelProps,
+	ResetAllContext,
 	ResetAllFilter,
 	StyleInspectorControlProps,
 } from './types';
@@ -169,15 +170,27 @@ export function getBackgroundImageClasses( style: PanelStyle | undefined ) {
 	return 'has-background';
 }
 
+// The color support registers the legacy `gradient` attribute only for blocks
+// with `color.gradients` support. On any other block, an attribute of that
+// name is the block's own and the Background panel must not read or write it.
+function hasLegacyGradientAttribute( name: string ) {
+	const colorSupport = getBlockSupport( name, 'color' ) as
+		{ gradients?: boolean } | undefined;
+	return !! colorSupport?.gradients;
+}
+
 // Clears every control the Background panel owns: the background image,
 // background color, and the gradient. The Background panel owns the gradient
 // control for both the newer `background.gradient` support and the legacy
 // `color.gradient` path, so "Reset all" clears the legacy value too,
 // regardless of which path stored it. `panelResetAllFilter` keeps what the
-// panel does not own, like a text gradient.
+// panel does not own, like a text gradient. The `gradient` attribute is left
+// alone when `blockName` is a block without `color.gradients` support, since
+// that attribute is then the block's own.
 export function backgroundResetAllFilter(
 	attributes: BackgroundAttributes,
-	panelResetAllFilter?: PanelResetAllFilter
+	panelResetAllFilter?: PanelResetAllFilter,
+	blockName?: string | null
 ): BackgroundAttributes {
 	const updatedClassName = attributes.className?.includes( 'has-background' )
 		? attributes.className
@@ -189,7 +202,9 @@ export function backgroundResetAllFilter(
 		...attributes,
 		className: updatedClassName,
 		backgroundColor: undefined,
-		gradient: undefined,
+		...( ( ! blockName || hasLegacyGradientAttribute( blockName ) ) && {
+			gradient: undefined,
+		} ),
 		// Cleaning leaves out only the empty values.
 		style: cleanEmptyObject( {
 			...attributes.style,
@@ -208,8 +223,12 @@ function BackgroundInspectorControl( {
 	resetAllFilter,
 }: StyleInspectorControlProps ) {
 	const attributesResetAllFilter = useCallback(
-		( attributes: BackgroundAttributes ) =>
-			backgroundResetAllFilter( attributes, resetAllFilter ),
+		( attributes: BackgroundAttributes, context?: ResetAllContext ) =>
+			backgroundResetAllFilter(
+				attributes,
+				resetAllFilter,
+				context?.name
+			),
 		[ resetAllFilter ]
 	);
 
@@ -235,6 +254,7 @@ export function BackgroundImagePanel( {
 	asWrapper,
 }: BackgroundHookPanelProps ) {
 	const selectedState = useBlockStyleState();
+	const hasColorGradientSupport = hasLegacyGradientAttribute( name );
 	const {
 		style,
 		className,
@@ -251,10 +271,12 @@ export function BackgroundImagePanel( {
 				style: blockAttributes?.style,
 				className: blockAttributes?.className,
 				backgroundColor: blockAttributes?.backgroundColor,
-				gradient: blockAttributes?.gradient,
+				gradient: hasColorGradientSupport
+					? blockAttributes?.gradient
+					: undefined,
 			};
 		},
-		[ clientId ]
+		[ clientId, hasColorGradientSupport ]
 	);
 
 	const { value: inheritedValue } = useResolvedStyle(
@@ -269,10 +291,9 @@ export function BackgroundImagePanel( {
 
 	// The color support flags each color feature.
 	const colorSupport = getBlockSupport( name, 'color' ) as
-		{ background?: boolean; gradients?: boolean } | undefined;
+		{ background?: boolean } | undefined;
 	const hasColorBackgroundSupport =
 		colorSupport && colorSupport.background !== false;
-	const hasColorGradientSupport = !! colorSupport?.gradients;
 
 	const isStateSelected = ! isDefaultBlockStyleState( selectedState );
 
@@ -389,11 +410,16 @@ export function BackgroundImagePanel( {
 			// Cleaning leaves out only the empty values.
 			style: cleanEmptyObject( cleanedStyle ) as PanelStyle | undefined,
 			backgroundColor: newBackgroundColorSlug,
-			// The legacy `gradient` attribute is only used when the block does
-			// not support `background.gradient`; otherwise the gradient is
-			// stored in `style.background.gradient` above.
-			gradient: backgroundGradientSupported ? undefined : newGradientSlug,
 		};
+		// The legacy `gradient` attribute is only used when the block does
+		// not support `background.gradient`; otherwise the gradient is
+		// stored in `style.background.gradient` above. Blocks without
+		// `color.gradients` support have no such attribute to set.
+		if ( hasColorGradientSupport ) {
+			newAttributes.gradient = backgroundGradientSupported
+				? undefined
+				: newGradientSlug;
+		}
 
 		// When migrating from color.gradient to background.gradient, preserve
 		// the has-background class so existing styles relying on it (e.g.

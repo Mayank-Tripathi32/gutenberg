@@ -97,6 +97,73 @@ describe( 'background', () => {
 		} );
 	} );
 
+	describe( 'a block with its own gradient attribute', () => {
+		const BLOCK_NAME = 'core/test-own-gradient-attribute';
+
+		beforeAll( () => {
+			// A variable, since the supports type lacks the default controls.
+			const supports = {
+				color: {
+					background: true,
+					__experimentalDefaultControls: { background: true },
+				},
+			};
+			registerBlockType( BLOCK_NAME, {
+				apiVersion: 3,
+				title: 'Test own gradient attribute',
+				category: 'text',
+				attributes: { gradient: { type: 'boolean' } },
+				supports,
+			} );
+		} );
+
+		afterAll( () => {
+			unregisterBlockType( BLOCK_NAME );
+		} );
+
+		it( 'keeps the attribute when the background color changes', async () => {
+			const settings = {
+				color: {
+					background: true,
+					palette: {
+						theme: [ { name: 'Red', slug: 'red', color: '#f00' } ],
+					},
+				},
+			};
+			const user = userEvent.setup();
+			const setAttributes = vi.fn();
+
+			render(
+				<BackgroundImagePanel
+					clientId="block-1"
+					name={ BLOCK_NAME }
+					setAttributes={ setAttributes }
+					settings={ settings }
+					asWrapper={ BackgroundToolsPanel }
+				/>
+			);
+
+			await user.click( screen.getByRole( 'button', { name: /Color/ } ) );
+			await user.click( await screen.findByRole( 'option' ) );
+
+			expect( setAttributes ).toHaveBeenCalledTimes( 1 );
+			const newAttributes = setAttributes.mock.calls[ 0 ][ 0 ];
+			expect( newAttributes.backgroundColor ).toBe( 'red' );
+			expect( newAttributes ).not.toHaveProperty( 'gradient' );
+		} );
+
+		it( 'keeps the attribute when the panel is reset', () => {
+			const result = backgroundResetAllFilter(
+				{ backgroundColor: 'red', style: {} },
+				undefined,
+				BLOCK_NAME
+			);
+
+			expect( result ).toHaveProperty( 'backgroundColor', undefined );
+			expect( result ).not.toHaveProperty( 'gradient' );
+		} );
+	} );
+
 	describe( 'getBackgroundImageClasses', () => {
 		const gradient = 'linear-gradient(0deg,#000,#fff)';
 		const backgroundImage = { url: 'image.png' };
