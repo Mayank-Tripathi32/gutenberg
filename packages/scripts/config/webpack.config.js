@@ -435,33 +435,33 @@ const scriptConfig = {
 
 if ( hasExperimentalModulesFlag ) {
 	/**
-	 * Add block.json files to compilation to ensure changes trigger rebuilds when watching
+	 * Add block.json files and the source directory to compilation to ensure
+	 * changes trigger rebuilds when watching. The files are looked up on every
+	 * compilation, and the directory is watched, so that a block or a view
+	 * module added during the watch is built too.
 	 */
 	class BlockJsonDependenciesPlugin {
-		constructor() {
-			/** @type {ReadonlyArray<string>} */
-			this.blockJsonFiles = glob( '**/block.json', {
-				absolute: true,
-				cwd: fromProjectRoot( getProjectSourcePath() ),
-			} );
-		}
-
 		/**
 		 * Apply the plugin
 		 * @param {webpack.Compiler} compiler the compiler instance
 		 * @return {void}
 		 */
 		apply( compiler ) {
-			if ( this.blockJsonFiles.length ) {
-				compiler.hooks.compilation.tap(
-					'BlockJsonDependenciesPlugin',
-					( compilation ) => {
-						compilation.fileDependencies.addAll(
-							this.blockJsonFiles
-						);
-					}
-				);
-			}
+			compiler.hooks.compilation.tap(
+				'BlockJsonDependenciesPlugin',
+				( compilation ) => {
+					const sourcePath = fromProjectRoot(
+						getProjectSourcePath()
+					);
+					compilation.contextDependencies.add( sourcePath );
+					compilation.fileDependencies.addAll(
+						glob( '**/block.json', {
+							absolute: true,
+							cwd: sourcePath,
+						} )
+					);
+				}
+			);
 		}
 	}
 
