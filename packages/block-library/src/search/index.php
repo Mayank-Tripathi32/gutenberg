@@ -84,11 +84,41 @@ function render_block_core_search( $attributes ) {
 		if ( $is_expandable_searchfield ) {
 			wp_enqueue_script_module( '@wordpress/block-library/search/view' );
 
+			/*
+			 * The server resolves the directives bound to the derived state, and
+			 * removes the attribute of any it cannot resolve. These mirror the
+			 * getters in view.ts.
+			 */
+			wp_interactivity_state(
+				'core/search',
+				array(
+					'ariaLabel'    => function () {
+						$context = wp_interactivity_get_context();
+						return ! empty( $context['isSearchInputVisible'] )
+							? ( $context['ariaLabelExpanded'] ?? null )
+							: ( $context['ariaLabelCollapsed'] ?? null );
+					},
+					'ariaControls' => function () {
+						$context = wp_interactivity_get_context();
+						return ! empty( $context['isSearchInputVisible'] )
+							? null
+							: ( $context['inputId'] ?? null );
+					},
+					'type'         => function () {
+						$context = wp_interactivity_get_context();
+						return ! empty( $context['isSearchInputVisible'] ) ? 'submit' : 'button';
+					},
+					'tabindex'     => function () {
+						$context = wp_interactivity_get_context();
+						return ! empty( $context['isSearchInputVisible'] ) ? '0' : '-1';
+					},
+				)
+			);
+
 			$input->set_attribute( 'data-wp-bind--aria-hidden', '!context.isSearchInputVisible' );
 			$input->set_attribute( 'data-wp-bind--tabindex', 'state.tabindex' );
 
-			// Adding these attributes manually is needed until the Interactivity API
-			// SSR logic is added to core.
+			// The initial values, for when the directives are not processed.
 			$input->set_attribute( 'aria-hidden', 'true' );
 			$input->set_attribute( 'tabindex', '-1' );
 		}
@@ -142,10 +172,9 @@ function render_block_core_search( $attributes ) {
 				$button->set_attribute( 'data-wp-bind--type', 'state.type' );
 				$button->set_attribute( 'data-wp-on--click', 'actions.openSearchInput' );
 
-				// Adding these attributes manually is needed until the Interactivity
-				// API SSR logic is added to core.
+				// The initial values, for when the directives are not processed.
 				$button->set_attribute( 'aria-label', __( 'Expand search field' ) );
-				$button->set_attribute( 'aria-controls', 'wp-block-search__input-' . $input_id );
+				$button->set_attribute( 'aria-controls', $input_id );
 				$button->set_attribute( 'aria-expanded', 'false' );
 				$button->set_attribute( 'type', 'button' );
 			} else {
