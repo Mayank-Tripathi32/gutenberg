@@ -701,13 +701,13 @@ export default function LatestPostsEdit( {
 					let excerpt = post.excerpt.rendered;
 					const currentAuthor = getCurrentAuthor( post );
 
-					const excerptElement = document.createElement( 'div' );
-					excerptElement.innerHTML = excerpt;
-
+					// Parse in an inert document, so that nothing in the
+					// excerpt runs or loads while its text is read.
 					excerpt =
-						excerptElement.textContent ||
-						excerptElement.innerText ||
-						'';
+						new window.DOMParser().parseFromString(
+							excerpt,
+							'text/html'
+						).body.textContent || '';
 
 					const { url: imageSourceUrl, alt: featuredImageAlt } =
 						getFeaturedImageDetails( post, featuredImageSizeSlug );
