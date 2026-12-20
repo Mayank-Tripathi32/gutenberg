@@ -1142,6 +1142,98 @@ describe( 'Post actions', () => {
 			const notices = registry.select( noticesStore ).getNotices();
 			expect( notices ).toMatchObject( [] );
 		} );
+
+		it( 'makes the next change persistent after an autosave saves the post', async () => {
+			const post = {
+				id: postId,
+				type: 'post',
+				title: 'bar',
+				content: 'bar',
+				excerpt: 'crackers',
+				status: 'draft',
+			};
+
+			apiFetch.setFetchHandler( async ( options ) => {
+				const method = getMethod( options );
+				const { path, data } = options;
+
+				if (
+					method === 'GET' &&
+					path!.startsWith( '/wp/v2/users/me' )
+				) {
+					return { id: 1 };
+				} else if (
+					path!.startsWith( `/wp/v2/posts/${ postId }/autosaves` )
+				) {
+					if ( method === 'POST' ) {
+						return { ...post, ...data };
+					} else if ( method === 'GET' ) {
+						return [];
+					}
+				} else if ( method === 'GET' ) {
+					if (
+						path!.startsWith( '/wp/v2/types/post' ) ||
+						path!.startsWith( `/wp/v2/posts/${ postId }` )
+					) {
+						return {
+							json: () => Promise.resolve( {} ),
+						};
+					}
+				}
+
+				throw {
+					code: 'unknown_path',
+					message: `Unknown path: ${ method } ${ path }`,
+				};
+			} );
+
+			const registry = createRegistryWithStores();
+			registry
+				.dispatch( coreStore )
+				.receiveCurrentUser( { id: 1 } as User< 'view' > );
+			registry
+				.dispatch( coreStore )
+				.receiveEntityRecords( 'postType', 'post', post );
+			registry.dispatch( editorStore ).setupEditor( post, {
+				content: 'new bar',
+			} );
+
+			// Typing into a paragraph: the second keystroke updates the same
+			// attribute, so it isn't a persistent change.
+			const { resetBlocks, updateBlockAttributes } =
+				registry.dispatch( blockEditorStore );
+			resetBlocks( [
+				{
+					clientId: 'paragraph',
+					name: 'core/test-block',
+					isValid: true,
+					attributes: { content: 'a' },
+					innerBlocks: [],
+				},
+			] );
+			updateBlockAttributes( 'paragraph', { content: 'ab' } );
+			updateBlockAttributes( 'paragraph', { content: 'abc' } );
+			expect(
+				registry
+					.select( blockEditorStore )
+					.isLastBlockChangePersistent()
+			).toBe( false );
+
+			// The autosave of a draft saves the post itself.
+			await registry.dispatch( editorStore ).autosave();
+			expect( registry.select( editorStore ).isEditedPostDirty() ).toBe(
+				false
+			);
+
+			// Like after a manual save, the next keystroke must make the post
+			// dirty again, or it isn't saved or warned about.
+			updateBlockAttributes( 'paragraph', { content: 'abcd' } );
+			expect(
+				registry
+					.select( blockEditorStore )
+					.isLastBlockChangePersistent()
+			).toBe( true );
+		} );
 	} );
 
 	describe( 'trashPost()', () => {

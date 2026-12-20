@@ -566,8 +566,9 @@ export const savePost =
 					);
 			}
 			// Make sure that any edits after saving create an undo level and are
-			// considered for change detection.
-			if ( ! options.isAutosave ) {
+			// considered for change detection. An autosave of a draft saves the
+			// post itself, so it needs this too when it leaves nothing to save.
+			if ( ! options.isAutosave || ! select.isEditedPostDirty() ) {
 				registry
 					.dispatch( blockEditorStore )
 					.__unstableMarkLastChangeAsPersistent();
