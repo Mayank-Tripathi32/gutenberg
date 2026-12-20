@@ -629,10 +629,20 @@ export function addTransforms(
 	const sourceBlocks = Array.isArray( source ) ? source : [ source ];
 
 	// A wrapping transform (e.g. a paragraph into a group) keeps the
-	// original blocks, child layout included, inside the result.
+	// original blocks, child layout included, inside the result. A transform
+	// that builds new inner blocks instead (e.g. a paragraph into a list)
+	// leaves the child layout behind, so it isn't treated as a wrapper.
 	if (
 		results.length === 1 &&
-		result.innerBlocks.length === sourceBlocks.length
+		result.innerBlocks.length === sourceBlocks.length &&
+		sourceBlocks.every(
+			( sourceBlock, i ) =>
+				! getChildLayoutEntries( sourceBlock?.attributes?.style )
+					.length ||
+				getChildLayoutEntries(
+					result.innerBlocks[ i ]?.attributes?.style
+				).length > 0
+		)
 	) {
 		return result;
 	}

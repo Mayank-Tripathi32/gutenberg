@@ -429,6 +429,20 @@ describe( 'layout child', () => {
 			).toBeUndefined();
 		} );
 
+		it( 'copies the child layout to a block that builds new inner blocks from the transformed block', () => {
+			// E.g. a paragraph that becomes a list with one new list item.
+			const result = getBlock( '2', {}, [ getBlock( '3' ) ] );
+
+			expect(
+				addTransforms(
+					result,
+					[ getBlock( '1', { style: { layout: gridLayout } } ) ],
+					0,
+					[ result ]
+				).attributes.style
+			).toEqual( { layout: gridLayout } );
+		} );
+
 		it( 'does not copy the child layout when one block becomes many', () => {
 			const results = [ getBlock( '2' ), getBlock( '3' ) ];
 
