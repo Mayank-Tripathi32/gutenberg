@@ -363,6 +363,72 @@ describe( 'apiFetch', () => {
 		} );
 	} );
 
+	it( 'should refetch an unparsed request after successful nonce refresh', async () => {
+		apiFetch.nonceMiddleware =
+			apiFetch.createNonceMiddleware( 'old-nonce' );
+		apiFetch.use( apiFetch.nonceMiddleware );
+		apiFetch.nonceEndpoint = '/rest-nonce';
+
+		fetchMock.mockImplementation( async ( path, options ) => {
+			if ( ( path as string ).startsWith( '/random' ) ) {
+				if (
+					new Headers( options?.headers ).get( 'X-WP-Nonce' ) ===
+					'new-nonce'
+				) {
+					return new Response(
+						JSON.stringify( { code: 'success' } ),
+						{
+							status: 200,
+						}
+					);
+				}
+
+				return new Response(
+					JSON.stringify( { code: 'rest_cookie_invalid_nonce' } ),
+					{ status: 403 }
+				);
+			}
+
+			if ( ( path as string ).startsWith( '/rest-nonce' ) ) {
+				return new Response( 'new-nonce', { status: 200 } );
+			}
+
+			return new Response( JSON.stringify( { code: 'rest_no_route' } ), {
+				status: 404,
+			} );
+		} );
+
+		const response = ( await apiFetch( {
+			path: '/random',
+			parse: false,
+		} ) ) as Response;
+
+		expect( response.status ).toBe( 200 );
+		await expect( response.json() ).resolves.toEqual( {
+			code: 'success',
+		} );
+	} );
+
+	it( 'should reject an unparsed request with its unread response when the error is not an invalid nonce', async () => {
+		fetchMock.mockResolvedValue(
+			new Response( JSON.stringify( { code: 'rest_forbidden' } ), {
+				status: 403,
+			} )
+		);
+
+		const error = await apiFetch( {
+			path: '/random',
+			parse: false,
+		} ).catch( ( rejection ) => rejection );
+
+		expect( error ).toBeInstanceOf( Response );
+		expect( error.status ).toBe( 403 );
+		await expect( error.json() ).resolves.toEqual( {
+			code: 'rest_forbidden',
+		} );
+		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'should fail with rest_cookie_invalid_nonce after failed nonce refresh', async () => {
 		apiFetch.nonceMiddleware =
 			apiFetch.createNonceMiddleware( 'old-nonce' );

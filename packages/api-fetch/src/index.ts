@@ -196,6 +196,35 @@ export interface ApiFetch {
 }
 
 /**
+ * Returns whether a rejection of `apiFetch` is an invalid nonce error. A
+ * request made with `parse: false` rejects with the unread `Response`, so its
+ * body is read from a copy, which leaves the original for the caller.
+ *
+ * @param error The rejection.
+ * @return Whether the nonce is invalid.
+ */
+async function isInvalidNonceError( error: any ): Promise< boolean > {
+	if ( error?.code === 'rest_cookie_invalid_nonce' ) {
+		return true;
+	}
+
+	if (
+		! ( error instanceof globalThis.Response ) ||
+		error.status !== 403 ||
+		error.bodyUsed
+	) {
+		return false;
+	}
+
+	try {
+		const body = await error.clone().json();
+		return body?.code === 'rest_cookie_invalid_nonce';
+	} catch {
+		return false;
+	}
+}
+
+/**
  * Fetch
  *
  * @param options The options for the fetch.
@@ -214,8 +243,8 @@ const apiFetch: ApiFetch = ( options ) => {
 		fetchHandler
 	);
 
-	return enhancedHandler( options ).catch( ( error ) => {
-		if ( error.code !== 'rest_cookie_invalid_nonce' ) {
+	return enhancedHandler( options ).catch( async ( error ) => {
+		if ( ! ( await isInvalidNonceError( error ) ) ) {
 			return Promise.reject( error );
 		}
 
