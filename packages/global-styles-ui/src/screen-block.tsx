@@ -215,7 +215,8 @@ function ScreenBlock( {
 	};
 
 	const [ userSettings ] = useSetting( '', name, 'user' );
-	const [ rawSettings, setSettings ] = useSetting( '', name );
+	const [ rawSettings ] = useSetting( '', name );
+	const [ , setLightbox ] = useSetting( 'lightbox', name );
 	const settingsForBlockElement = useSettingsForBlockElement(
 		rawSettings,
 		name
@@ -297,36 +298,49 @@ function ScreenBlock( {
 			layout: userSettings.layout,
 		};
 	}, [ style, userSettings.layout ] );
+	// The block's settings are read with the site-wide settings filled in, so
+	// the handlers below write only the setting that changed. Writing the whole
+	// object would copy the site-wide palette, font sizes and so on into the
+	// block, and later site-wide changes would stop reaching it.
 	const onChangeDimensions = ( newStyle: any ) => {
-		const updatedStyle = { ...newStyle };
-		delete updatedStyle.layout;
-		setStyle( updatedStyle );
+		const { layout: newLayout, ...updatedStyle } = newStyle;
 
-		if ( newStyle.layout !== userSettings.layout ) {
-			setSettings( {
-				...userSettings,
-				layout: newStyle.layout,
-			} );
+		if ( newLayout === userSettings.layout ) {
+			setStyle( updatedStyle );
+			return;
 		}
+
+		// Update styles and settings in one change, as two changes would both
+		// start from the same config and the second would undo the first.
+		const stylePathForState = [ prefix, stateParam ]
+			.filter( Boolean )
+			.join( '.' );
+		let updatedConfig = setStyleHelper(
+			userConfig,
+			stylePathForState,
+			updatedStyle,
+			name
+		);
+		updatedConfig = setSettingHelper(
+			updatedConfig,
+			'layout',
+			newLayout,
+			name
+		);
+		onChangeGlobalStyles( updatedConfig );
 	};
 	const onChangeLightbox = ( newSetting: any ) => {
 		// If the newSetting is undefined, this means that the user has deselected
 		// (reset) the lightbox setting.
 		if ( newSetting === undefined ) {
-			setSettings( {
-				...rawSettings,
-				lightbox: undefined,
-			} );
+			setLightbox( undefined );
 
 			// Otherwise, we simply set the lightbox setting to the new value but
 			// taking care of not overriding the other lightbox settings.
 		} else {
-			setSettings( {
-				...rawSettings,
-				lightbox: {
-					...rawSettings.lightbox,
-					...newSetting,
-				},
+			setLightbox( {
+				...rawSettings.lightbox,
+				...newSetting,
 			} );
 		}
 	};
@@ -349,15 +363,16 @@ function ScreenBlock( {
 				styleWithoutSettings,
 				name
 			);
-			updatedConfig = setSettingHelper(
-				updatedConfig,
-				'typography',
-				{
-					...userSettings.typography,
-					...newSettings.typography,
-				},
-				name
-			);
+			for ( const [ key, value ] of Object.entries(
+				newSettings.typography
+			) ) {
+				updatedConfig = setSettingHelper(
+					updatedConfig,
+					`typography.${ key }`,
+					value,
+					name
+				);
+			}
 			onChangeGlobalStyles( updatedConfig );
 		} else {
 			setStyle( styleWithoutSettings );
