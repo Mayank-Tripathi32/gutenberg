@@ -149,9 +149,9 @@ export function viewToQuery(
 	const author = view.filters?.find(
 		( filter ) => filter.field === 'author'
 	);
-	if ( author && author.operator === 'is' ) {
+	if ( author && author.operator === 'isAny' ) {
 		result.author = author.value;
-	} else if ( author && author.operator === 'isNot' ) {
+	} else if ( author && author.operator === 'isNone' ) {
 		result.author_exclude = author.value;
 	}
 
@@ -178,6 +178,17 @@ export function viewToQuery(
 			result.before = date.value;
 		} else if ( date.operator === 'after' ) {
 			result.after = date.value;
+		}
+	}
+
+	const modified = view.filters?.find(
+		( filter ) => filter.field === 'modified'
+	);
+	if ( modified && modified.value ) {
+		if ( modified.operator === 'before' ) {
+			result.modified_before = modified.value;
+		} else if ( modified.operator === 'after' ) {
+			result.modified_after = modified.value;
 		}
 	}
 
