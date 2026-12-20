@@ -18,6 +18,7 @@ import { __, _x } from '@wordpress/i18n';
 import { useSelect } from '@wordpress/data';
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
+import { escapeEditableHTML } from '@wordpress/escape-html';
 import {
 	useCanEditEntity,
 	useToolsPanelDropdownMenuProps,
@@ -327,16 +328,24 @@ export default function PostExcerptEditor(
 
 	const isTrimmed = trimmedExcerpt !== rawOrRenderedExcerpt;
 
+	/*
+	 * The generated excerpt is plain text: `textContent` above decoded its
+	 * entities. Escape it before the field reads it as HTML, so that text such
+	 * as `&lt;div&gt;` in the post stays text instead of becoming markup.
+	 */
+	const toFieldValue = ( text: string ) =>
+		rawExcerpt ? text : escapeEditableHTML( text );
+
 	const excerptContent = isEditable ? (
 		<RichText
 			className={ excerptClassName }
 			aria-label={ __( 'Excerpt text' ) }
 			value={
 				isSelected
-					? rawOrRenderedExcerpt
+					? toFieldValue( rawOrRenderedExcerpt )
 					: ( ! isTrimmed
-							? rawOrRenderedExcerpt
-							: trimmedExcerpt + ELLIPSIS ) ||
+							? toFieldValue( rawOrRenderedExcerpt )
+							: toFieldValue( trimmedExcerpt ) + ELLIPSIS ) ||
 						__( 'No excerpt found' )
 			}
 			onChange={ setExcerpt }
