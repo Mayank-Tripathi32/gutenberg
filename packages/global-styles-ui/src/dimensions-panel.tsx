@@ -1,5 +1,7 @@
 import { privateApis as blockEditorPrivateApis } from '@wordpress/block-editor';
-import { useMemo } from '@wordpress/element';
+import { useContext, useMemo } from '@wordpress/element';
+import { setSetting, setStyle } from '@wordpress/global-styles-engine';
+import { GlobalStylesContext } from './context';
 import { useStyle, useSetting } from './hooks';
 import { unlock } from './lock-unlock';
 
@@ -20,15 +22,12 @@ const DEFAULT_CONTROLS = {
 };
 
 export default function DimensionsPanel() {
+	const { user, onChange: onChangeGlobalStyles } =
+		useContext( GlobalStylesContext );
 	const [ style ] = useStyle( '', undefined, 'user', false );
-	const [ inheritedStyle, setStyle ] = useStyle(
-		'',
-		undefined,
-		'merged',
-		false
-	);
-	const [ userSettings ] = useSetting( '', undefined, 'user' );
-	const [ rawSettings, setSettings ] = useSetting( '' );
+	const [ inheritedStyle ] = useStyle( '', undefined, 'merged', false );
+	const [ userLayout ] = useSetting( 'layout', undefined, 'user' );
+	const [ rawSettings ] = useSetting( '' );
 	const settings = useSettingsForBlockElement( rawSettings );
 
 	// These intermediary objects are needed because the "layout" property is stored
@@ -43,28 +42,31 @@ export default function DimensionsPanel() {
 	const styleWithLayout = useMemo( () => {
 		return {
 			...style,
-			layout: userSettings.layout,
+			layout: userLayout,
 		};
-	}, [ style, userSettings.layout ] );
+	}, [ style, userLayout ] );
 
+	// Styles and layout are written in one change: two separate changes would
+	// each start from the same config, and the second would undo the first.
+	// Only `settings.layout` is written, so other user settings are kept.
 	const onChange = ( newStyle: any ) => {
-		const updatedStyle = { ...newStyle };
-		delete updatedStyle.layout;
-		setStyle( updatedStyle );
+		const { layout: newLayout, ...updatedStyle } = newStyle;
+		let updatedConfig = setStyle( user, '', updatedStyle );
 
-		if ( newStyle.layout !== userSettings.layout ) {
-			const updatedSettings = {
-				...userSettings,
-				layout: newStyle.layout,
-			};
+		if ( newLayout !== userLayout ) {
+			let layoutToSet = newLayout;
 
 			// Ensure any changes to layout definitions are not persisted.
-			if ( updatedSettings.layout?.definitions ) {
-				delete updatedSettings.layout.definitions;
+			if ( layoutToSet?.definitions ) {
+				const { definitions, ...layoutWithoutDefinitions } =
+					layoutToSet;
+				layoutToSet = layoutWithoutDefinitions;
 			}
 
-			setSettings( updatedSettings );
+			updatedConfig = setSetting( updatedConfig, 'layout', layoutToSet );
 		}
+
+		onChangeGlobalStyles( updatedConfig );
 	};
 
 	return (

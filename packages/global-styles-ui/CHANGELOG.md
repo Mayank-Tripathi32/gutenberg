@@ -4,6 +4,7 @@
 
 ### Bug Fixes
 
+-   Layout: Keep block settings, such as "Enlarge on click", when the content or wide width changes, and reset spacing and layout together with "Reset all".
 -   Use the `custom-` prefix for new shadows and text shadows and skip theme slugs when adding custom shadows, text shadows or font sizes ([#88658](https://github.com/WordPress/gutenberg/pull/88658)).
 
 ## 2.4.0 (2026-12-16)
