@@ -156,7 +156,8 @@ function render_block_core_navigation_submenu( $attributes, $content, $block ) {
 
 	// If Submenus open on hover or are always open, we render an anchor tag with attributes.
 	// If submenu icons are set to show, we also render a submenu button, so the submenu can be opened on click.
-	if ( ! $open_on_click ) {
+	// A submenu with no items to show is rendered as a link too, as there is nothing for a toggle to open.
+	if ( ! $open_on_click || ! $has_submenu ) {
 		$item_url = $attributes['url'] ?? '';
 		// Start appending HTML attributes to anchor tag.
 		$html .= '<a class="wp-block-navigation-item__content"';

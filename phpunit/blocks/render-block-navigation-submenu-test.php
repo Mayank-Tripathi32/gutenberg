@@ -354,4 +354,37 @@ class Render_Block_Navigation_Submenu_Test extends WP_UnitTestCase {
 		$tags->next_tag();
 		$this->assertSame( 'wp-block-navigation-item wp-block-hidden-mobile', $tags->get_attribute( 'class' ), 'The list item should be hidden on mobile, like the block.' );
 	}
+
+	/**
+	 * Test that a submenu set to open on click falls back to a link when none
+	 * of its items render, instead of a toggle button that opens nothing.
+	 *
+	 * @covers ::gutenberg_render_block_core_navigation_submenu
+	 */
+	public function test_should_render_a_link_when_open_on_click_submenu_has_no_items_to_show() {
+		$draft_id = self::factory()->post->create(
+			array(
+				'post_type'   => 'page',
+				'post_status' => 'draft',
+				'post_title'  => 'Draft page',
+			)
+		);
+
+		$html = do_blocks(
+			'<!-- wp:navigation {"submenuVisibility":"click","overlayMenu":"never"} -->
+			<!-- wp:navigation-submenu {"label":"Services","url":"https://example.com/services"} -->
+			<!-- wp:navigation-link {"label":"Draft page","type":"page","id":' . $draft_id . ',"url":"https://example.com/?page_id=' . $draft_id . '","kind":"post-type"} /-->
+			<!-- /wp:navigation-submenu -->
+			<!-- /wp:navigation -->'
+		);
+
+		$tags = new WP_HTML_Tag_Processor( $html );
+		$this->assertTrue(
+			$tags->next_tag( array( 'class_name' => 'wp-block-navigation-item__content' ) ),
+			'The submenu should render its label.'
+		);
+		$this->assertSame( 'A', $tags->get_tag(), 'The submenu should render a link, not a toggle button.' );
+		$this->assertSame( 'https://example.com/services', $tags->get_attribute( 'href' ), 'The link should point to the submenu URL.' );
+		$this->assertStringNotContainsString( 'wp-block-navigation-submenu__toggle', $html, 'No submenu toggle should be rendered.' );
+	}
 }
