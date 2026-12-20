@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Bug Fixes
+
+-   `MediaUploadModal`: Filter "Date modified" by the modified date instead of the upload date.
+
 ## 6.4.0 (2026-12-16)
 
 ### Bug Fixes

@@ -399,11 +399,18 @@ export function MediaUploadModal( {
 				}
 			}
 			// Handle date filters
-			if ( filter.field === 'date' || filter.field === 'modified' ) {
+			if ( filter.field === 'date' ) {
 				if ( filter.operator === 'before' ) {
 					filters.before = filter.value;
 				} else if ( filter.operator === 'after' ) {
 					filters.after = filter.value;
+				}
+			}
+			if ( filter.field === 'modified' ) {
+				if ( filter.operator === 'before' ) {
+					filters.modified_before = filter.value;
+				} else if ( filter.operator === 'after' ) {
+					filters.modified_after = filter.value;
 				}
 			}
 			// Handle mime type filters

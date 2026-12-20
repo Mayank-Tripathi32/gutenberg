@@ -657,6 +657,35 @@ describe( 'MediaUploadModal', () => {
 		} );
 	} );
 
+	it( 'queries a "Date modified" filter by the modified date', async () => {
+		renderModal(
+			{},
+			{
+				filters: [
+					{ field: 'date', operator: 'after', value: '2026-01-01' },
+					{
+						field: 'modified',
+						operator: 'after',
+						value: '2026-12-01',
+					},
+				],
+			}
+		);
+
+		await waitFor( () => {
+			expect(
+				mockUseEntityRecordsWithPermissions
+			).toHaveBeenLastCalledWith(
+				'postType',
+				'attachment',
+				expect.objectContaining( {
+					after: '2026-01-01',
+					modified_after: '2026-12-01',
+				} )
+			);
+		} );
+	} );
+
 	describe( 'registered fields', () => {
 		const genreField = {
 			id: 'genre',
