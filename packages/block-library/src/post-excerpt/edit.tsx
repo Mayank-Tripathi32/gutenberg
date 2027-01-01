@@ -295,10 +295,12 @@ export default function PostExcerptEditor(
 	).trim();
 
 	let trimmedExcerpt = '';
+	let isTrimmed;
 	if ( wordCountType === 'words' ) {
-		trimmedExcerpt = rawOrRenderedExcerpt
-			.split( /\s+/, excerptLength )
-			.join( ' ' );
+		const words = rawOrRenderedExcerpt.split( /\s+/ );
+		trimmedExcerpt = words.slice( 0, excerptLength ).join( ' ' );
+		// Joining collapses whitespace, so the strings can't be compared.
+		isTrimmed = words.length > excerptLength!;
 	} else if ( wordCountType === 'characters_excluding_spaces' ) {
 		/*
 		 * 1. Split the excerpt at the character limit,
@@ -325,7 +327,7 @@ export default function PostExcerptEditor(
 			.join( '' );
 	}
 
-	const isTrimmed = trimmedExcerpt !== rawOrRenderedExcerpt;
+	isTrimmed ??= trimmedExcerpt !== rawOrRenderedExcerpt;
 
 	const excerptContent = isEditable ? (
 		<RichText
