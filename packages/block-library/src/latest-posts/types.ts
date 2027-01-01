@@ -49,7 +49,7 @@ export interface LatestPostFeaturedMedia {
 export interface LatestPostRecord {
 	id: number;
 	link: string;
-	date_gmt?: string;
+	date?: string;
 	title: {
 		rendered: string;
 	};

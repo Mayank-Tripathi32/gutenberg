@@ -15,7 +15,7 @@ import {
 	__experimentalToolsPanelItem as ToolsPanelItem,
 } from '@wordpress/components';
 import { __, _x, sprintf } from '@wordpress/i18n';
-import { dateI18n, format, getSettings } from '@wordpress/date';
+import { dateI18n, format, getDate, getSettings } from '@wordpress/date';
 import {
 	InspectorControls,
 	BlockControls,
@@ -809,12 +809,18 @@ export default function LatestPostsEdit( {
 									) }
 								</div>
 							) }
-							{ displayPostDate && post.date_gmt && (
+							{ displayPostDate && post.date && (
 								<time
-									dateTime={ format( 'c', post.date_gmt ) }
+									dateTime={ format(
+										'c',
+										getDate( post.date )
+									) }
 									className="wp-block-latest-posts__post-date"
 								>
-									{ dateI18n( dateFormat, post.date_gmt ) }
+									{ dateI18n(
+										dateFormat,
+										getDate( post.date )
+									) }
 								</time>
 							) }
 							{ displayPostContent &&
