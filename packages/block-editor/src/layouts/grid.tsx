@@ -378,14 +378,20 @@ function GridLayoutMinimumWidthControl( {
 		// This should slightly improve the experience of switching between unit types.
 		let newValue;
 
-		// The unit control always passes a unit.
-		if ( [ 'em', 'rem' ].includes( newUnit as string ) && unit === 'px' ) {
-			// Convert pixel value to an approximate of the new unit, assuming a root size of 16px.
-			// An absent quantity converts to `NaN`, as before.
-			newValue = ( ( quantity as number ) / 16 ).toFixed( 2 ) + newUnit;
-		} else if ( [ 'em', 'rem' ].includes( unit ) && newUnit === 'px' ) {
-			// Convert to pixel value assuming a root size of 16px.
-			newValue = Math.round( ( quantity as number ) * 16 ) + newUnit;
+		if ( quantity !== undefined ) {
+			// The unit control always passes a unit.
+			if (
+				[ 'em', 'rem' ].includes( newUnit as string ) &&
+				unit === 'px'
+			) {
+				// Convert pixel value to an approximate of the new unit, assuming a root size of 16px.
+				newValue = ( quantity / 16 ).toFixed( 2 ) + newUnit;
+			} else if ( [ 'em', 'rem' ].includes( unit ) && newUnit === 'px' ) {
+				// Convert to pixel value assuming a root size of 16px.
+				newValue = Math.round( quantity * 16 ) + newUnit;
+			} else {
+				newValue = `${ quantity }${ newUnit }`;
+			}
 		}
 
 		onChange( {

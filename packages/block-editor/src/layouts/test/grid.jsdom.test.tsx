@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { __experimentalToolsPanel as ToolsPanel } from '@wordpress/components';
 import grid from '../grid';
 
@@ -155,6 +156,37 @@ describe( 'GridLayoutInspectorControls', () => {
 			screen.getByRole( 'spinbutton', { name: 'Columns' } )
 		).toHaveDisplayValue( '' );
 	} );
+
+	it.each( [
+		{ from: '20rem', unit: 'em', to: '20em' },
+		{ from: '20em', unit: 'rem', to: '20rem' },
+		{ from: '20rem', unit: 'px', to: '320px' },
+		{ from: '320px', unit: 'rem', to: '20.00rem' },
+		{ from: undefined, unit: 'px', to: undefined },
+	] )(
+		'changes a minimum column width of $from to $to when the unit changes to $unit',
+		async ( { from, unit, to } ) => {
+			const user = userEvent.setup();
+			const onChange = vi.fn();
+			renderInspectorControls( {
+				layout: {
+					type: 'grid',
+					columnCount: 3,
+					minimumColumnWidth: from,
+				},
+				onChange,
+			} );
+
+			await user.selectOptions(
+				screen.getByRole( 'combobox', { name: 'Select unit' } ),
+				unit
+			);
+
+			expect( onChange ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { minimumColumnWidth: to } )
+			);
+		}
+	);
 } );
 
 describe( 'capturesToolbars', () => {
