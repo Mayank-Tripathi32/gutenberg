@@ -47,7 +47,11 @@ export default function PostTrash( {
 
 	const handleConfirm = async () => {
 		setShowConfirmDialog( false );
-		await trashPost( { force: ! canMoveToTrash } );
+		const isDeleted = await trashPost( { force: ! canMoveToTrash } );
+		// `trashPost` has shown an error notice. Stay on the post.
+		if ( ! isDeleted ) {
+			return;
+		}
 		const item = await registry
 			.resolveSelect( editorStore )
 			.getCurrentPost();

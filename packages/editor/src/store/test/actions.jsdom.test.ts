@@ -1200,7 +1200,10 @@ describe( 'Post actions', () => {
 			registry.dispatch( editorStore ).setupEditor( post );
 
 			// Trash the post.
-			await registry.dispatch( editorStore ).trashPost();
+			const isDeleted = await registry
+				.dispatch( editorStore )
+				.trashPost();
+			expect( isDeleted ).toBe( true );
 
 			// Check that there are no notices.
 			const notices = registry.select( noticesStore ).getNotices();
@@ -1214,6 +1217,45 @@ describe( 'Post actions', () => {
 			// Check the new status.
 			const { status } = registry.select( editorStore ).getCurrentPost();
 			expect( status ).toBe( 'trash' );
+		} );
+
+		it( 'reports a failure to trash the post', async () => {
+			const post = {
+				id: postId,
+				type: 'post',
+				content: 'foo',
+				status: 'publish',
+			};
+
+			apiFetch.setFetchHandler( async ( options ) => {
+				if ( getMethod( options ) === 'DELETE' ) {
+					throw {
+						code: 'rest_cannot_delete',
+						message: 'The post cannot be deleted.',
+					};
+				}
+				return { json: () => Promise.resolve( {} ) };
+			} );
+
+			const registry = createRegistryWithStores();
+			registry
+				.dispatch( coreStore )
+				.receiveEntityRecords( 'postType', 'post', post );
+			registry.dispatch( editorStore ).setupEditor( post );
+
+			const isDeleted = await registry
+				.dispatch( editorStore )
+				.trashPost();
+
+			expect( isDeleted ).toBe( false );
+			expect(
+				registry.select( noticesStore ).getNotices()
+			).toMatchObject( [
+				{ status: 'error', content: 'The post cannot be deleted.' },
+			] );
+			expect(
+				registry.select( editorStore ).getCurrentPost().status
+			).toBe( 'publish' );
 		} );
 
 		it( 'sets deleting state', async () => {

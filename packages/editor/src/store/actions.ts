@@ -604,6 +604,7 @@ export const trashPost =
 			.getPostType( postTypeSlug );
 		const { rest_base: restBase, rest_namespace: restNamespace = 'wp/v2' } =
 			postType as { rest_base?: string; rest_namespace?: string };
+		let isDeleted = false;
 		dispatch( { type: 'REQUEST_POST_DELETE_START' } );
 		try {
 			const post = select.getCurrentPost();
@@ -614,6 +615,7 @@ export const trashPost =
 				),
 				method: 'DELETE',
 			} );
+			isDeleted = true;
 
 			if ( force ) {
 				// Receiving no records only invalidates this post type's list
@@ -642,6 +644,7 @@ export const trashPost =
 			);
 		}
 		dispatch( { type: 'REQUEST_POST_DELETE_FINISH' } );
+		return isDeleted;
 	};
 
 /**
