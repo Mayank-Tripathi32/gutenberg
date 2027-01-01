@@ -60,6 +60,39 @@ describe( 'PostPublishPanel', () => {
 		).toBeInTheDocument();
 	} );
 
+	it.each( [
+		{ postType: 'post', supports: { 'post-formats': true }, isShown: true },
+		{ postType: 'page', supports: {}, isShown: false },
+	] )(
+		'suggests a post format for a $postType: $isShown',
+		( { supports, isShown } ) => {
+			vi.spyOn( select( coreStore ), 'getPostType' ).mockReturnValue( {
+				labels: { singular_name: 'post' },
+				supports,
+			} as never );
+			vi.spyOn( select( coreStore ), 'getThemeSupports' ).mockReturnValue(
+				{ formats: [ 'standard', 'image' ] } as never
+			);
+			vi.spyOn(
+				select( editorStore ),
+				'getSuggestedPostFormat'
+			).mockReturnValue( 'image' );
+			// The suggestions are only for users who can publish the post.
+			vi.spyOn( select( editorStore ), 'getCurrentPost' ).mockReturnValue(
+				{
+					id: 123,
+					_links: { 'wp:action-publish': [ {} ] },
+				} as never
+			);
+
+			render( <PostPublishPanel /> );
+
+			expect( screen.queryAllByText( 'Use a post format' ) ).toHaveLength(
+				isShown ? 1 : 0
+			);
+		}
+	);
+
 	it( 'should render the post-publish panel if the post is published', () => {
 		vi.spyOn(
 			select( editorStore ),

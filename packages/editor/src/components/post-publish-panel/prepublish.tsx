@@ -12,6 +12,7 @@ import { PrivatePostSchedule } from '../post-schedule';
 import PostScheduleLabel from '../post-schedule/label';
 import MaybeTagsPanel from './maybe-tags-panel';
 import MaybePostFormatPanel from './maybe-post-format-panel';
+import PostFormatCheck from '../post-format/check';
 import { store as editorStore } from '../../store';
 import MaybeCategoryPanel from './maybe-category-panel';
 import MaybeUploadMedia from './maybe-upload-media';
@@ -145,7 +146,9 @@ function PostPublishPanelPrepublish( { children }: { children?: ReactNode } ) {
 					</PanelBody>
 				</>
 			) }
-			<MaybePostFormatPanel />
+			<PostFormatCheck>
+				<MaybePostFormatPanel />
+			</PostFormatCheck>
 			<MaybeTagsPanel />
 			<MaybeCategoryPanel />
 			{ children }
